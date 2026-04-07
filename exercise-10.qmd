@@ -1,0 +1,541 @@
+---
+title: "exercise-10"
+format: html
+author: Sandani Kottegoda
+date: today
+---
+
+## Preliminaries:
+
+*Using the {tidyverse} read_csv() function, load the dataset as a “tibble” named d.*
+
+To start off this exercise, I use the {tidyverse} function `read_csv()` to load in the AVONET dataset. The URL was first assigned to object "f" to use in the file argument in the aforementioned function. In the function, `col_names()` is set to TRUE to ensure that the first row of data acts as the header for variable names. I also did a quick search through the dataset using functions like `head()` and `str()` to see what I'll be working with and to make sure the dataset is a tibble.
+```{r}
+# loading in package for read_csv()
+library(tidyverse)
+
+# loading in dataset
+f <- "https://raw.githubusercontent.com/difiore/ada-datasets/main/AVONETdataset1.csv"
+
+# creating tibble "d"
+d <- read_csv(file = f, col_names = TRUE)
+
+# quick overview of dataset
+head(d) # looks at first few rows
+str(d) # looks at internal structure of dataset
+```
+
+*Winnow the dataset to include only 19 variables.*
+
+To winnow the dataset, I created a "keep" vector that includes the variable names we are interested in using. I pass in this vector into the tibble "d" through the pipe operator and the `select()` function, allowing me to only keep the specified variables. Additionally, `all_of()` was used within `select()` to tell R to strictly select all of those variables in the vector.
+
+To do an exploratory data analysis and determine which variables are categorical and numeric, I used both `glimpse()` and `skim()` from {skimr} (which was loaded in at the beginning of the code chunk for this purpose). `glimpse()` quite literally gives a glimpse of the chosen variables and shows whether they are categorical or numeric. `skim()` gives a more comprehensive overview, showing two tibbles. The tibble for categorical variables gives the missing values, completeness, min/max, empty, unique, whitespace, while the tibble for numeric values shows the missing values, completeness, mean, standard deviation (SD), min (p0)/max (p100), 25th/50th/75th percentiles, and histograms.
+```{r}
+# loading in necessary package
+library(skimr)
+
+# creating a "keep" vector
+keep <- c("Species1", "Family1", "Order1", "Beak.Length_Culmen", "Beak.Width", "Beak.Depth", "Tarsus.Length" , "Wing.Length", "Tail.Length", "Mass", "Habitat", "Migration", "Trophic.Level", "Trophic.Niche", "Min.Latitude", "Max.Latitude", "Centroid.Latitude", "Primary.Lifestyle", "Range.Size")
+
+# passing the "keep" vector into "d"
+d <- d |> 
+  select(all_of(keep))
+
+# exploratory data analysis
+glimpse(d) # shows variables types
+skim(d) # gives more constructed tibble
+```
+*Which of the variables are categorical and numeric?* 
+Response: Based on functions that were used, Species1, Family1, Order1, Habitat, Trophic.Level, Trophic.Niche, and Primary.Lifestyle are the categorical variables.
+
+Beak.Length_Culmen, Beak.Width, Beak.Depth, Tarsus.Length, Wing.Length, Tail.Length, Mass, Migration, Min.Latitude, Max.Latitude, Centroid.Latitude, and Range.Size are the numeric variables.
+
+
+# CHALLENGE 1
+
+##Step 1:
+
+*Make boxplots of log(Mass) in relation to Trophic.Level and Migration behavior type. For each plot, drop where the categorical variable of interest is missing from the dataset. Also, convert the variable Migration from class numeric to either being classified as a factor or as a character variable.*
+
+To make boxplots of log-transformed Mass against Trophic.Level and Migration, I used {ggplot2}. I set the data argument to be "d," which is the winnowed dataset from the preliminary steps. To drop missing values for the categorical variables, I used `drop_na()` with the pipe operator within the `ggplot()` function; this was done for both Trophic.Level and Migration, as those were the categorical variables of interest. To convert Migration from numeric to a factor, I simply used the `as.factor()` function, which is used to convert data types. To get the Mass variable log-transformed, `log()` was used. Lastly, the plots were scattered using `geom_jitter()` to prevent overplotting (alpha was set to 0.1 for more transparent points). Also, parentheses were added around the plot objects (p1 and p2) to immediately get the outputs. Ultimately, these plots allowed us to see the relationship between log(Mass) and Trophic.Level, and log(Mass) and Migration.
+```{r}
+# loading in more packages
+library(ggplot2)
+
+# boxplot of log(Mass) vs. Trophic.Level
+(p1 <- ggplot(data = d |> drop_na(Trophic.Level), # dropping missing values
+             aes(x = Trophic.Level, y = log(Mass))) + # setting axes
+  geom_boxplot() +
+  geom_jitter(alpha = 0.1)) # allows you to see data points
+```
+
+```{r}
+# boxplot of log(Mass) vs. Migration
+(p2 <- ggplot(data = d |> drop_na(Migration), # dropping NA values
+             aes(x = as.factor(Migration), y = log(Mass))) + # as.factor() converts Migration values as a factor
+  geom_boxplot() +
+  geom_jitter(alpha = 0.1)) # scatters points
+```
+
+## Step 2: 
+
+*Run linear models to look at the relationship between log(Mass) and Trophic.Level and between log(Mass) and Migration. Examine the output of the resultant linear models.*
+
+Linear models were run to evaluate the relationship between log(Mass) and Trophic.Level, and log(Mass) and Migration using `lm()`. These models were assigned to objects "m1" and "m2," and the objects were used in `summary()` to get an overview of the models.
+```{r}
+# linear model for log(Mass) and Trophic.Level
+m1 <- lm(log(Mass) ~ Trophic.Level, data = d)
+summary(m1) # statistical overview of model
+
+# linear model for log(Mass) and Migration
+m2 <- lm(log(Mass) ~ as.factor(Migration), data = d)
+summary(m2)
+```
+*Is log(Mass) associated with either Trophic.Level or Migration category? That is, in the global test of significance, is the F statistic large enough to reject the null hypothesis of an F value of zero?* 
+Response: log(Mass) is associated with both Trophic.Level and Migration categories, as the global tests of significance show high F-statistics (78.42 for Trophic.Level and 144.5 for Migration) and very small p-values (< 2.2e-16). These results provide evidence to reject the null hypothesis that the F-statistic is 0 and suggest that both variables can explain the variation in log(Mass).
+
+*Given the regression coefficients returned for your Migration model, which Migration categor(ies) are different than the reference level? What level is the reference level?*
+
+Response: Based on the regression coefficients, the migration categories (1 = sedentary, 2 = partially migratory, 3 = fully migratory) that are different from the reference level are categories 2 and 3, as the coefficients are significantly different from the reference level when compared. The reference level is the first category (sedentary) in the Migration factor, as R chooses the first factor level as the reference (the levels can be found using the code shown at the beginning of the following code block; `factor()` is included in `levels()`, as Migration is numeric in the original dataset).
+
+*Relevel and assess differences among the remaining pair of Migration categories.*
+
+```{r}
+# checking levels of Migration factor
+levels(factor(d$Migration))
+
+
+# 1. releveling Migration categories (ref = 3)
+levels_d <- d |> 
+  mutate(Migration = as.factor(Migration)) |>  # converting Migration to factor
+  mutate(Migration = relevel(Migration, ref = "3"))
+
+# rerunning Migration model
+m2 <- lm(log(Mass) ~ as.factor(Migration), data = levels_d)
+summary(m2) # statistical overview
+
+
+# 2. # releveling Migration categories (ref = 2)
+levels_d <- d |> 
+  mutate(Migration = as.factor(Migration)) |> # converting Migration to factor
+  mutate(Migration = relevel(Migration, ref = "2")) 
+
+# rerunning Migration model
+m2 <- lm(log(Mass) ~ as.factor(Migration), data = levels_d)
+summary(m2) # statistical overview
+```
+To assess the differences, I assigned the releved results to a new, temporary dataset so I don't mess up the original and so I don't get confused! When changing the reference level to level 3 using the pipe operator and `relevel()` set to #3 within `mutate()`, both Migration categories (1 and 2, or sedentary and partially migratory) are different from category 3 (fully migratory), as the coefficients are either quite lower or higher (respectively) than category 3's. Additionally, the model is significant, since the F-statistic and p-value are large and very small, respectively.
+
+Changing the reference level to 2 with the same method shows that category 1's regression coefficient is different and significantly smaller than category 2. Similarly, category 3's coefficient is also smaller compared to category 2. These results also suggest a significant model.
+
+I wanted to note that the `as.factor()` functions in the linear models after releveling are no longer necessary, as I converted Migration to a factor when using `mutate()` while releveling.
+
+## Step 3:
+
+*Conduct a post-hoc Tukey Honest Significant Differences test to also evaluate which Migration categories differ “significantly” from one another.*
+
+To conduct a post-hoc Tukey test, I first performed an ANOVA (`aov()`) for log(Mass) and Migration, as the output of an ANOVA is needed to run a Tukey test. The test was done using `TukeyHSD()`, with `which` set to "as.factor(Migration)" for comparing Migration categories, and our `conf.level` set to 95%. I left `ordered()` set to its default of FALSE, which means R keeps the factor levels in the current order rather than ordering them from smallest to largest means. I also used `drop_na()` to remove any missing values in Mass and Migration.
+```{r}
+# Performing an ANOVA
+m2aov <- aov(log(Mass) ~ as.factor(Migration), data = d |> 
+               drop_na(Mass, Migration)) # dropping NA values
+
+# post-hoc Tukey test
+posthoc <- TukeyHSD(m2aov, which = "as.factor(Migration)", conf.level = 0.95)
+
+# calling object
+posthoc
+```
+
+Based on the post-hoc Tukey test, there is a statistically significant difference between log(Mass) and every Migration category pair. Each category has distinct average masses. The differences column first shows that the migratory category (3) is slightly lighter than the partial migratory category (2), as the difference is a small negative value. It also shows that the sedentary group (1) has a significantly lower mass than the partial migrants (2), while the sedentary groups (1) is also slightly lighter than the fully migratory category, as their differences are positive values.
+
+
+## Step 4:
+
+*Use a permutation approach to inference to generate a null distribution of F statistic values for the model of log(Mass) in relation to Trophic.Level and calculate a p value for your original F statistic.*
+
+To perform a permutation approach to inference in ANOVA, I first calculated ran an ANOVA, organized the results with `tidy()`, and filtered the row with the observed F-statistic with `filter()`. 
+```{r}
+# loading in relevant package for tidy()
+library(broom)
+
+# obtaining F-statistic and p-value for F-test
+original.F <- aov(log(Mass) ~ Trophic.Level, data = d) |>
+  tidy() |> # creates organized tibble
+  filter(term == "Trophic.Level") # filtering row of interest
+
+# calling object
+original.F
+```
+Next, I set the number of shuffling times to be 1,000 and created an empty vector to store the F-statistics. I then created a for loop where it creates data frame d_perm, shuffles the Trophic.Level column, runs an ANOVA for each iteration, and pulls the resulting F-statistic, which is stored in the initial vector, "permuted.F." The results are then visualized using `hist()`, providing me with a null distribution. This distribution is heavily right-skewed, as expected.
+
+To calculate the p-value for the original F-statistic, I take the average of TRUE (1) and FALSE (0) values to determine the proportion of samples that produced a F-statistic larger than the original, which was 0. To compare the p-value to the original ANOVA, I use the $ operator and call it from the original F-statistic object, "original.F"; this value was 3.433649e-50. The low p-value obtained from the permutation approach supports the observed, theoretical p-value, suggesting the Trophic.Level significantly affects log(Mass).
+```{r}
+# number of times for shuffle
+nperm <- 1000
+permuted.F <- vector(length = nperm) # creating an empty vector to store results
+
+# for loop for permutation test
+for (i in 1:nperm){
+  d_perm <- d
+  d_perm$Trophic.Level <- sample(d$Trophic.Level) # shuffling predictor
+  permuted.F[[i]] <- aov(log(Mass) ~ Trophic.Level, data = d_perm) |> # running ANOVA
+    tidy() |>
+    filter(term == "Trophic.Level") |> # filtering row of interest
+    pull(statistic) # pulling regression coefficient
+}
+
+# visualizing null distribution
+hist(permuted.F)
+
+
+# calculating the p-value
+p.value <- mean(permuted.F > original.F$statistic)
+
+# calling value
+p.value
+
+# used to compare p-values (from original F-statistic)
+original.F$p.value
+```
+
+
+# CHALLENGE 2
+
+## Preliminaries:
+
+To avoid any confusion, I decided to first clear my environment and reload in the data! The explanation for the code is at the beginning of this file.
+
+```{r}
+# clearing my environment
+rm(list = ls())
+
+
+# loading in dataset
+f <- "https://raw.githubusercontent.com/difiore/ada-datasets/main/AVONETdataset1.csv"
+
+# creating tibble "d"
+d <- read_csv(file = f, col_names = TRUE)
+
+
+# specifying 19 variables of interest in keep vector
+keep <- c("Species1", "Family1", "Order1", "Beak.Length_Culmen", "Beak.Width", "Beak.Depth", "Tarsus.Length" , "Wing.Length", "Tail.Length", "Mass", "Habitat", "Migration", "Trophic.Level", "Trophic.Niche", "Min.Latitude", "Max.Latitude", "Centroid.Latitude", "Primary.Lifestyle", "Range.Size")
+
+# passing the "keep" vector into "d"
+d <- d |> 
+  select(all_of(keep))
+```
+
+## Step 1: 
+
+*Create two new variables and add them to AVONET dataset: Relative beak length and Relative tarsus length.*
+
+Since the relative beak and tarsus length variables are the residuals of log(Beak.Length_Culmen or Tarsus.Length) on log(Mass), I performed linear models for those variables. From those models, I extracted the residuals and assigned them to new columns called "relBeak" and "relTar" to create the new variables and add them into dataset "d."
+```{r}
+# creating relative beak length
+m1 <- lm(log(Beak.Length_Culmen) ~ log(Mass), data = d)
+
+# making a new column for relative beak length
+d$relBeak <- m1$residuals
+
+
+# creating relative tarsus length
+m2 <- lm(log(Tarsus.Length) ~ log(Mass), data = d)
+
+# making a new column for relative tarsus length
+d$relTar <- m2$residuals
+```
+
+
+## Step 2:
+
+*Make a boxplot/violin plot of relative tarsus length in relation to Primary.Lifestyle and of relative beak length in relation to Trophic.Niche.*
+
+I decided to make boxplots for this step with the {ggplot2} package. For the boxplots, I started by removing any NA values in the categorical variable to prevent R from giving warnings. I also used `na.rm = TRUE`, which I know is not necessary, but I just do it as a habit! Since this example was done in class, I used Tony's code to adjust the x-axis labels, which now look very nice.
+```{r}
+# boxplot for relative tarsus length vs. Primary.Lifestyle
+ggplot(data = d|>
+       drop_na(Primary.Lifestyle), # removing NA values
+       aes(y = relTar, x = Primary.Lifestyle)) + # setting axes
+  geom_boxplot(na.rm = TRUE) + # removing all NA values
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) # adjusting x-axis text
+
+
+# boxplot for relative beak length vs. Trophic.Niche
+ggplot(data = d|>
+         drop_na(Trophic.Niche), # removing NA values
+       aes(y = relBeak, x = Trophic.Niche)) +
+  geom_boxplot(na.rm = TRUE) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) # adjusting x-axis text
+```
+
+
+## Step 3:
+
+*Run ANOVA analyses to look at the association between geographic range size and the variable Migration. You should first drop those observations for which Migration is not scored and also look at the distribution of the variable Range.Size to decide whether and how it might need to be transformed.*
+
+I started by dropping the non-scored values in the Migration variable using `drop_na()`, and assigned the output to a temporary dataset, "temp_d."  With `hist()`, I looked at the distribution of Range.Size. The data were heavily skewed and hard to interpret; thus, I log-transformed the variable with `mutate()` and added it to the dataset as "logRange." The new distribution was visualized with `hist()`, which looks much better.
+```{r}
+# dropping missing Migration values
+temp_d <- d |>
+  drop_na(Migration)
+
+# distribution of Range.Size
+hist(temp_d$Range.Size)
+
+# updating temp_d based on Range.Size distribution
+temp_d <- d |>
+  drop_na(Migration) |>
+  mutate(logRange = log(Range.Size)) # creating log-transformed Range.Size
+
+# distribution of log(Range.Size)
+hist(temp_d$logRange)
+```
+
+An ANOVA test was run to look at the association between Range.Size and Migration using `aov()` with the output assigned to "m3aov." A linear model was also generated to analyze the regression coefficients.
+```{r}
+# linear model for Range.Size and Migration
+m3 <- lm(logRange ~ as.factor(Migration), data = temp_d)
+
+# ANOVA analysis for Range.Size vs. Migration
+m3aov <- aov(logRange ~ as.factor(Migration), data = temp_d)
+
+# calling ANOVA results
+summary(m3aov)
+```
+*Based on the global model, is range size associated with form of migration? How much of the variance in your measure of range size is associated with Migration behavior style?*
+Response: Yes, I think the range size is associated with the form of migration. Based on the global model, the F-statistic is 520.3 and the p-value is very small, giving us good evidence to reject the null hypothesis and suggesting that at least one migratory category has a significantly different log(Range.Size). 
+
+
+To analyze the regression coefficients, I looked at the summary of Range.Size and Migration to get the estimates. Since it only allows comparisons to the reference level, I releved the levels to make comparisons between the other cateogry combinations with the same approach in the previous challenge. A temporary dataset ("levels_d") was used to avoid confusion.
+```{r}
+# results from m3 model
+summary(m3)
+
+# 1. releveling Migration categories (ref = 3)
+levels_d <- temp_d |> 
+  mutate(Migration = as.factor(Migration)) |> # converting Migration to factor
+  mutate(Migration = relevel(Migration, ref = "3"))
+
+# rerunning m3 Migration model
+m3 <- lm(logRange ~ Migration, data = levels_d)
+summary(m3) # statistical overview
+
+
+# 2. # releveling Migration categories (ref = 2)
+levels_d <- temp_d |> 
+  mutate(Migration = as.factor(Migration)) |> # converting Migration to factor
+  mutate(Migration = relevel(Migration, ref = "2")) 
+
+# rerunning m3 Migration model
+m3 <- lm(logRange ~ Migration, data = levels_d)
+summary(m3) # statistical overview
+```
+*Given the regression coefficients returned in the output of the model, which Migration categor(ies) are different than the reference level? What level is the reference level? Relevel and assess differences among the remaining pair of Migration categories.*
+Response: Based on the regression coefficients, both migration categories 2 and 3 are significantly different from the migratory level. The positive coefficients show that partially and fully migratory species have larger ranges than those who are sedentary. The migratory cateogry is 1 (sedentary). 
+
+When category 3 is set as the reference, you can see that the coefficients for categories 1 and 2 are -2.51 and -0.732, respectively, with a significantly small p-value. This suggests that the fully migratory species (3) have larger range sizes than both the sedentary and partial migratory species (2). When category 2 is set as the reference, it shows that sedentary species (1) have a smaller range size, while fully migratory species (3) have a significantly larger range size compared to the reference.
+
+
+*Conduct a post-hoc Tukey Honest Significant Differences test to also evaluate which Migration categories differ “significantly” from one another.*
+
+To conduct a post-hoc Tukey test, ANOVA (`aov()`) was first performed for logRange and Migration. The test was done with `TukeyHSD()`, with `which` set to "as.factor(Migration)" for comparing Migration categories and `conf.level` set to 95%. I left `ordered()` set to its default of FALSE, as described in the previous post-Hoc test. I also used `drop_na()` to remove any missing values in logRange and Migration to prevent NaNs from being produced.
+```{r}
+# previous ANOVA analysis
+maov <- aov(logRange ~ as.factor(Migration), data = temp_d |>
+              drop_na(logRange, Migration)) # dropping NA values
+
+# post-hoc Tukey test
+posthoc <- TukeyHSD(maov, which = "as.factor(Migration)", conf.level = 0.95)
+
+# calling object
+posthoc
+```
+The post-Hoc Tukey test shows that range size increases with migration. The sedentary birds (1) have the smallest ranges, the partial migratory birds have intermediate ranges, and the full migratory birds have the largest ranges; this was based on the differences between the categories in the first column. The p-value of 0 also supports that these differences are statistically significants across the different migration categories.
+
+
+## Step 4:
+
+*Winnow your original data to just consider birds from the Infraorder “Passeriformes” (song birds). Run separate one-factor ANOVA analyses to look at the association between [1] relative beak length and Primary.Lifestyle and between [2] relative beak length and Trophic.Level.*
+
+I winnowed the dataset to a new variable called "pass" and used the pipe operator and `filter()` and `drop_na()` functions to filter the order of interest and drop missing values, respectively. This winnonwed dataset was used in the subsequent linear models (relBeak vs. Primary.Lifestyle and relBeak vs. Trophic.Level)
+```{r}
+# creating a temporary dataset
+pass <- d |>
+  filter(Order1 == "Passeriformes") |> # filtering by specific order
+  drop_na(Primary.Lifestyle, Trophic.Level, relBeak) # dropping missing values
+
+
+# one-way ANOVA analyses
+
+# relBeak and Primary.Lifestyle
+m1 <- aov(relBeak ~ Primary.Lifestyle, data = pass)
+summary(m1) # looking at ANOVA results
+
+# relBeak and Trophic.Level
+m2 <- aov(relBeak ~ Trophic.Level, data = pass)
+summary(m2)
+```
+
+*Make boxplots of response variable by each predictor and by the combination of predictors.*
+
+{ggplot2} was used to make boxplots for each predictor against the response variable, as well as the combination of predictors against the response. Even though missing values were previously dropped by `drop_na()`, I added na.rm = TRUE into `geom_boxplot()` just in case. To make the combination boxplot, I colored the boxplots by Trophic.Level to make comparisons between the predictors on the response. Additionally, the x-axis labels were adjusted since there was overlap.
+```{r}
+# boxplot for relBeak vs. Primary.Lifestyle
+(p1 <- ggplot(data = pass, aes(x = Primary.Lifestyle, y = relBeak)) +
+  geom_boxplot(na.rm = TRUE))
+
+# boxplot for relBeak vs. Trophic.Level
+(p2 <- ggplot(data = pass, aes(x = Trophic.Level, y = relBeak)) +
+  geom_boxplot(na.rm = TRUE))
+
+# boxplot for combination of predictors
+(p3 <- ggplot(data = pass, aes(x = Primary.Lifestyle, y = relBeak, fill = Trophic.Level)) +
+  geom_boxplot(na.rm = TRUE) +
+  facet_wrap(~Trophic.Level)) + # splits plot by diet
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) # adjusting x-axis labels
+```
+
+*Run linear models for each predictor separately and interpret the model output.*
+
+Linear models were run using `lm()`.
+```{r}
+# running linear models
+
+# relBeak and Primary.Lifestyle
+m1 <- lm(relBeak ~ Primary.Lifestyle, data = pass)
+summary(m1) # statistical overview
+
+# relBeak and Trophic.Level
+m2 <- lm(relBeak ~ Trophic.Level, data = pass)
+summary(m2)
+```
+In the first linear model, it tests whether the primary lifestyle is associated with relative beak length among Passeriforms. The reference level is Aerial lifestyle (alphabetical order). The three other lifestyles have very small p-values, suggesting the relative beak length in the categories are significantly different from aerial birds. Additionally, aerial birds seem to have the shortest relative beak legnth, as the intercept is -0.35, whike Insessorial have the largest (+ .35).
+
+In the second linear model, it tests whether the trophic level (diet) is associated with beak length among Passeriforms. The reference level are the carnivores. There is a significant difference between the herbivores and carnivores (based on the p-value); the -0.119 intercept for herbivores shows they have shorter relative beaks than carnivores. When comparing omnivores to carnivores, there is still a significant difference (but smaller), and omnivores have a slightly longer relative beak (+0.018) relative to carnivores.
+
+
+## Step 5: 
+
+*Run a two-factor model to look at the association between relative beak length and both Primary.Lifestyle and Trophic.Level among the passeriforms. *
+
+To run a two-factor ANOVA analysis, I simply used "+" to add in the other predictor variable to check for any association.
+```{r}
+# two-way ANOVA
+m3 <- aov(relBeak ~ Primary.Lifestyle + Trophic.Level, data = pass)
+summary(m3)
+```
+*Based on the model output, what would you conclude about how relative beak length is related to these two variables?*
+Response: In the two-way ANOVA, both Primary.Lifestyle and Trophic.Level are associated with the relative beak length in Passeriformes, as the p-value is very small. Since both variables are significant when both included in the model, it suggests that both predictor variables affect beak length independently of one another.
+
+
+## Step 6:
+
+*Finally, run an additional two-way model with the same dataset and predictors, but adding the possibility of an interaction term.*
+
+The two-way model with an interaction term was done by adding a ":" to capture the interaction between the two variables.
+```{r}
+# two-way model with interaction term
+m4 <- aov(relBeak~ Primary.Lifestyle + Trophic.Level + Primary.Lifestyle:Trophic.Level, data = pass)
+summary(m4) # results
+```
+*Based on the model output, what would you now conclude about how relative beak length is related to these two variables?*
+Response: The two-way ANOVA results with the interaction term shows a highly significant interaction between Primary.Lifestyle and Trophic.Level with an F-statistic of 49.26 and a very small p-value. This suggests that the relationship between their diet and its relative beak length is not the same across all lifestyles. Rather, the diet influence on beak legnth is affected by their lifestyle, too. Since their interaction is significant, we can look at only diet or lifestyle to understand relative beak length in Passeriformes, but we should consider both predictors.
+
+## Step 7:
+
+*Use the interaction.plot() and either the plot_model() or emmip() function to visualize the interaction between Primary.Lifestyle and Trophic.Level, based on both [1] the raw dataset and [2] your model that includes an interaction term.*
+
+To visualize the interactions between Primary.Lifestyle and Trophic.Level, I used `interaction.plot()` (for raw data) and `emmip()` (for interaction term data), which is a function that makes these types of plots for estimated marginal means from fitted models; `CIs = TRUE` was done to add the confidence intervals to the plot. I added small notes for each argument inside the `interaction.plot()` function to describe my methodology.
+```{r}
+# loading in another package for visualizing interactions
+library(emmeans)
+
+# visualizing interaction on RAW data
+interaction.plot(x.factor = pass$Primary.Lifestyle, # x-axis category
+                 trace.factor = pass$Trophic.Level, # determines variable to create the lines
+                 response = pass$relBeak, # setting response variable
+                 xlab = "Primary Lifestyle", # setting axes titles
+                 ylab = "Mean Relative Beak Length", # ""
+                 trace.label = "Trophic Level") # title legend
+
+
+# visualizing interaction on data with interaction
+emmip(m4, Trophic.Level ~ Primary.Lifestyle, CIs = TRUE)
+```
+Based on the interaction plot with the interaction term, the non-parallel lines indicate an interaction between the predictors. I think there are multiple meaningful interaction terms as the combination of lifestyle and trophic level shows variable lines. If the lines were parallel, that would not suggest as interaction. The crossing of carnivores and omnivores for the last three lifestyles show there is a strong interaction where the trophic group ranking reverses based on th lifestyle (I read this in the Class 17 slides!).
+
+## Step 8:
+
+*A general rule of thumb for “equal” variances is to compare the largest and smallest within-grouping level standard deviations and, if this value is less than 2, then it is often reasonable to presume the assumption may not be violated.*
+
+*Use this approach to see whether variances in across groups in your various models (e.g., for relative beak length ~ trophic level) are roughly equal. Additionally, do a visual check of whether observations and model residuals within groups look to be normally distributed.*
+
+To calculate whether the variance across groups in the models are roughly equal, I altered the "pass" dataset to be grouped by both predictors separately (with `group_by()`) and calculated the mean and SD of relBeak based on the predictors with `summarize()`. The results were assigned to either "stats1" or "stats2." Next, I took the ratio of max/min values for both objects to determine if it was less than 2. For Primary.Lifestyle, it was 1.24, while for Trophic.Level, it was 1.34. Since, they are both below 2, they are reasonable for analysis.
+```{r}
+# calculating mean and sd of relBeak by Primary.Lifestyle
+stats1 <- pass |>
+  group_by(Primary.Lifestyle) |>
+  summarize(
+    "mean(relBeak)" = mean(relBeak),
+    "sd(relBeak)" = sd(relBeak))
+
+# calculating max/min ratio
+max(stats1$`sd(relBeak)`) / min(stats1$`sd(relBeak)`) 
+
+
+
+# calculating mean and sd of relBeak by Trophic.Level
+stats2 <- pass |>
+  group_by(Trophic.Level) |>
+  summarize(
+    "mean(relBeak)" = mean(relBeak),
+    "sd(relBeak)" = sd(relBeak))
+
+# calculating max/min ratio
+max(stats2$`sd(relBeak)`) / min(stats2$`sd(relBeak)`)
+```
+
+To visualize and check for random normal distributions, I did histograms and Q-Q plots of the residuals for each model, as they are both good at testing for normality. Both histograms were centered as 0 and pretty symmetrically distributed. The Q-Q plotes showed deviation at the tails, but still had aligned, maybe suggesting that the normality assumption is sufficiently met?
+```{r}
+# visual check for random, normal distributions for m1 (Primary.Lifestyle and relBeak)
+
+# histogram of residuals for m1
+hist(residuals(m1))
+
+# Q-Q Plot for m1
+qqnorm(residuals(m1))
+qqline(residuals(m1), col = "red")
+```
+
+```{r}
+# visual check for random, normal distributions for m1 (Trophic.Level and relBeak)
+
+# histogram of residuals for m2
+hist(residuals(m2))
+
+# Q-Q Plot for m2
+qqnorm(residuals(m2))
+qqline(residuals(m2), col = "red")
+```
+
+I also checked sample size by creating temporary datasets for primary lifestyle and trophic level predictors against relative beak length. The "n" column shows the number of observations in each group for easy comparison. There seems to be more of some groups relative to others, making me question whether the data meet the primary assumptions for standard linear regression and ANOVA.
+```{r}
+# checking sample size for Primary.Lifestyle
+(ss_1 <- pass |>
+  group_by(Primary.Lifestyle) |> # grouping by predictor
+  summarize(
+    n = n(), # counts how many birds are in each group
+    "mean(relBeak)" = mean(relBeak),
+    "sd(relBeak)" = sd(relBeak)))
+
+
+# checking sample size for Trophic.Level
+(ss_2 <- pass |>
+  group_by(Trophic.Level) |> # grouping by predictor
+  summarize(
+    n = n(), 
+    "mean(relBeak)" = mean(relBeak),
+    "sd(relBeak)" = sd(relBeak)))
+```
+
